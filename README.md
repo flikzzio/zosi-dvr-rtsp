@@ -36,6 +36,7 @@ flowchart LR
 - [Streams](#streams)
 - [Frigate](#frigate)
 - [Keep the DVR off the internet](#keep-the-dvr-off-the-internet)
+- [Keep the clock right](#keep-the-clock-right)
 - [How it works](#how-it-works)
 - [Uninstall](#uninstall)
 
@@ -135,6 +136,27 @@ Keep the recorder on a network you trust, or on its own VLAN.
 Check afterwards that the streams still play on your LAN and that the DVR cannot reach the internet.
 Router behavior differs between models.
 
+## Keep the clock right
+
+With internet access blocked, the DVR cannot correct its own clock. `timesync.py` sets it over telnet from a computer on your LAN, such as the Frigate host.
+
+The recorder may add its own offset to the system clock before showing it. Find it by subtracting what `date` prints on the DVR from the time shown on the video, and rounding to the hour. On the tested unit it was `5`. This offset may differ on yours.
+
+To run it inside an existing Frigate container, copy both scripts to its `/config` folder, from the Frigate host:
+
+```sh
+docker cp timesync.py frigate:/config/
+docker cp dvr_shell.py frigate:/config/
+```
+
+Then schedule this hourly on the host (cron, or your NAS scheduler), with your own values:
+
+```sh
+docker exec -e DVR_IP=192.168.1.100 -e TZ=Europe/London -e OSD_OFFSET_HOURS=5 frigate python3 /config/timesync.py
+```
+
+The host's clock must be right. Only the DVR's system clock is set, so after a reboot it may be wrong until the next run. Check the on-screen time after a daylight saving change.
+
 ## How it works
 
 The DVR's C library ignores `LD_PRELOAD`, so `vtap.so` takes the place of the vendor's
@@ -151,6 +173,7 @@ server reads the buffer and speaks RTSP.
 | `build.sh` | Cross-compiles both programs |
 | `install.py` | Installs or removes the add-on |
 | `dvr_shell.py` | Runs commands and copies small files over telnet |
+| `timesync.py` | Sets the DVR clock from a computer on your LAN |
 
 No vendor code or firmware is included.
 
