@@ -1,4 +1,4 @@
-# ZOSI DVR to Frigate
+# Add RTSP to a ZOSI DVR and record it in Frigate
 
 **RTSP streaming for a ZOSI DVR that has none, plus everything needed to record it in Frigate and keep it off the internet.**
 
@@ -9,6 +9,10 @@
 The stock firmware offers no RTSP, ONVIF or web interface: video is only reachable through
 the vendor's app and cloud. This project adds a small RTSP server to the recorder itself.
 No new hardware, no capture card, and no re-encoding.
+
+**Tested on one unit so far** (HiSilicon Hi3520D, firmware V1.6.2). If you try it on another,
+[post a compatibility report](https://github.com/flikzzio/zosi-dvr-rtsp/issues/new?template=compatibility-report.yml),
+whether it works or not.
 
 ```mermaid
 flowchart LR
@@ -27,6 +31,7 @@ flowchart LR
 
 - [Features](#features)
 - [Requirements](#requirements)
+- [Will it work on my DVR?](#will-it-work-on-my-dvr)
 - [Install](#install)
 - [Streams](#streams)
 - [Frigate](#frigate)
@@ -49,11 +54,26 @@ flowchart LR
 | DVR | ZOSI with HiSilicon Hi3520D (ARMv7, Linux 3.18, uClibc 0.9.33) |
 | Access | Telnet as `root`. The tested unit had a blank password |
 | Computer | Python 3 |
-| Compiler | [Zig](https://ziglang.org), or `pip install ziglang` |
+| Compiler | Only to build from source: [Zig](https://ziglang.org), or `pip install ziglang` |
+
+## Will it work on my DVR?
+
+This check only reads from the recorder. Set `DVR_IP` as in step 2 below, then run:
+
+```sh
+python dvr_shell.py "uname -a" "ls -l /mnt/mtd/modules/td3515 /mnt/mtd/libhi3515.so" "grep -c 'td3515 &' /mnt/mtd/boot.sh"
+```
+
+A close match to the tested unit shows an ARMv7 Linux 3.18 kernel, both files present and a
+count of `2`. Anything else means do not install. A match is a good sign, not a guarantee.
 
 ## Install
 
-**1. Build** (in a POSIX shell such as Git Bash):
+**1. Get the programs.** Download `vtap.so` and `dvrtsp` from the
+[latest release](https://github.com/flikzzio/zosi-dvr-rtsp/releases/latest) into a folder
+named `out` inside your copy of this repository.
+
+Or build them yourself (in a POSIX shell such as Git Bash):
 
 ```sh
 ZIG="python -m ziglang" sh build.sh
@@ -109,6 +129,9 @@ Check *Query log*, filtered by the DVR's address, to see what it tries to reach.
 **2. Router block.** Deny the DVR internet access by its MAC address. On a TP-Link router:
 *Advanced, Security, Access Control*, turn it on, choose **Deny List** and add the DVR.
 
+Telnet on the tested unit accepts `root` with a blank password, so anyone on your LAN can log in.
+Keep the recorder on a network you trust, or on its own VLAN.
+
 Check afterwards that the streams still play on your LAN and that the DVR cannot reach the internet.
 Router behavior differs between models.
 
@@ -138,6 +161,10 @@ python install.py uninstall
 ```
 
 Then reboot the DVR.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 

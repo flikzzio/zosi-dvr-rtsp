@@ -1,0 +1,35 @@
+name: Compatibility report
+description: Tell others whether this works on your DVR. Failures are as useful as successes.
+title: "[compat] <model>: works / does not work"
+labels: ["compatibility"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: DVR model
+      description: From the label on the recorder
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works
+        - Partly works
+        - Does not work
+        - Only ran the check, did not install
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Check output and notes
+      description: Output of the check command in the README. Remove serial numbers, MAC addresses and public IP addresses.
+      render: text
