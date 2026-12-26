@@ -1,0 +1,144 @@
+# ZOSI DVR to Frigate
+
+**RTSP streaming for a ZOSI DVR that has none, plus everything needed to record it in Frigate and keep it off the internet.**
+
+![SoC](https://img.shields.io/badge/SoC-HiSilicon%20Hi3520D-blue)
+![Codec](https://img.shields.io/badge/video-H.265-green)
+![NVR](https://img.shields.io/badge/NVR-Frigate-orange)
+
+The stock firmware offers no RTSP, ONVIF or web interface: video is only reachable through
+the vendor's app and cloud. This project adds a small RTSP server to the recorder itself.
+No new hardware, no capture card, and no re-encoding.
+
+```mermaid
+flowchart LR
+    C[Analog cameras] --> D[DVR recorder]
+    D --> T[vtap.so<br/>copies encoded frames]
+    T --> R[(ring buffer in RAM)]
+    R --> S[dvrtsp<br/>RTSP on port 554]
+    S --> F[Frigate]
+```
+
+> [!WARNING]
+> This changes the boot script on your DVR. It worked on one unit (firmware V1.6.2) and may
+> not work on yours. You can brick the device. Use it only on hardware you own, at your own risk.
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Streams](#streams)
+- [Frigate](#frigate)
+- [Keep the DVR off the internet](#keep-the-dvr-off-the-internet)
+- [How it works](#how-it-works)
+- [Uninstall](#uninstall)
+
+## Features
+
+- Main and sub streams for up to 8 channels
+- Uses the frames the DVR already encodes, so picture quality is untouched
+- Fixes the aspect ratio, so 960x1080 pictures display as 16:9
+- Frames stay in RAM, with no writes to flash while streaming
+- Falls back to the stock setup after three failed starts
+
+## Requirements
+
+| Item | Details |
+|---|---|
+| DVR | ZOSI with HiSilicon Hi3520D (ARMv7, Linux 3.18, uClibc 0.9.33) |
+| Access | Telnet as `root`. The tested unit had a blank password |
+| Computer | Python 3 |
+| Compiler | [Zig](https://ziglang.org), or `pip install ziglang` |
+
+## Install
+
+**1. Build** (in a POSIX shell such as Git Bash):
+
+```sh
+ZIG="python -m ziglang" sh build.sh
+```
+
+**2. Point the installer at your DVR:**
+
+```sh
+export DVR_IP=192.168.1.100
+```
+
+PowerShell: `$env:DVR_IP = "192.168.1.100"`
+
+**3. Install, then reboot the DVR:**
+
+```sh
+python install.py
+```
+
+The installer keeps a copy of the original boot script at `/mnt/mtd/boot.sh.orig`.
+
+## Streams
+
+| Stream | Address |
+|---|---|
+| Main, channels 1-8 | `rtsp://<dvr>:554/ch1` to `/ch8` |
+| Sub, channels 1-8 | `rtsp://<dvr>:554/ch1_sub` to `/ch8_sub` |
+
+RTSP over TCP only. There is no audio and **no login**, so never forward this port to the internet.
+
+Measured on the tested unit: H.265, about 15 fps and 0.8 Mbit/s per main stream.
+
+## Frigate
+
+| File | Purpose |
+|---|---|
+| [`frigate/config.yml`](frigate/config.yml) | Four cameras, OpenVINO detection and VAAPI decoding on an Intel GPU |
+| [`frigate/unraid-template.xml`](frigate/unraid-template.xml) | Unraid Docker template |
+
+Change the two example addresses in the config: `192.168.1.100` (DVR) and `192.168.1.10` (Frigate host).
+
+Recording four cameras continuously takes roughly 35 GB per day.
+
+## Keep the DVR off the internet
+
+The stock software keeps calling vendor servers, falls back to a hardcoded public DNS server
+and also connects to fixed IP addresses. DNS blocking alone is therefore not enough. Use both:
+
+**1. DNS blocking (AdGuard Home).** Add the rule from
+[`network/adguard-rules.txt`](network/adguard-rules.txt) under *Filters, Custom filtering rules*.
+Check *Query log*, filtered by the DVR's address, to see what it tries to reach.
+
+**2. Router block.** Deny the DVR internet access by its MAC address. On a TP-Link router:
+*Advanced, Security, Access Control*, turn it on, choose **Deny List** and add the DVR.
+
+Check afterwards that the streams still play on your LAN and that the DVR cannot reach the internet.
+Router behavior differs between models.
+
+## How it works
+
+The DVR's C library ignores `LD_PRELOAD`, so `vtap.so` takes the place of the vendor's
+`libhi3515.so` through `LD_LIBRARY_PATH`. It passes every call on to the real library and
+copies each encoded frame into a ring buffer in `/dev`, which is held in RAM. A separate
+server reads the buffer and speaks RTSP.
+
+| File | What it does |
+|---|---|
+| `vtap.c` | Stand-in library that taps the encoder output |
+| `ring.h` | Shared memory layout |
+| `dvrtsp.c` | RTSP server |
+| `start.sh` | Starts the recorder and server at boot |
+| `build.sh` | Cross-compiles both programs |
+| `install.py` | Installs or removes the add-on |
+| `dvr_shell.py` | Runs commands and copies small files over telnet |
+
+No vendor code or firmware is included.
+
+## Uninstall
+
+```sh
+python install.py uninstall
+```
+
+Then reboot the DVR.
+
+---
+
+*Not affiliated with ZOSI, HiSilicon or Frigate.*

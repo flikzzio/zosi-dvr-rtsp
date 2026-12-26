@@ -1,0 +1,91 @@
+# Frigate config for the DVR's four cameras (channels 5-8).
+# Replace 192.168.1.100 with your DVR address and 192.168.1.10 with your Frigate host.
+# Pictures are H.265, 960x1080 stored, shown as 16:9, 15 fps, no audio, about 0.8 Mbit/s each.
+mqtt:
+  enabled: false
+
+go2rtc:
+  streams:
+    cam5:
+      - rtsp://192.168.1.100:554/ch5
+    cam6:
+      - rtsp://192.168.1.100:554/ch6
+    cam7:
+      - rtsp://192.168.1.100:554/ch7
+    cam8:
+      - rtsp://192.168.1.100:554/ch8
+    # If live view stays black in a browser without H.265 support, replace a line above with:
+    #   - ffmpeg:rtsp://192.168.1.100:554/ch5#video=h264#hardware
+  webrtc:
+    candidates:
+      - 192.168.1.10:8555
+
+detectors:
+  ov:
+    type: openvino                  # runs on the Intel GPU
+    device: GPU
+
+model:
+  width: 300
+  height: 300
+  input_tensor: nhwc
+  input_pixel_format: bgr
+  path: /openvino-model/ssdlite_mobilenet_v2.xml
+  labelmap_path: /openvino-model/coco_91cl_bkgr.txt
+
+ffmpeg:
+  hwaccel_args: preset-vaapi
+  output_args:
+    record: preset-record-generic   # these cameras send no audio
+
+detect:
+  enabled: true
+  width: 1280
+  height: 720
+  fps: 5
+
+record:
+  enabled: true                     # all four cameras use roughly 35 GB per day
+  continuous:
+    days: 3
+  motion:
+    days: 7
+  alerts:
+    retain:
+      days: 30
+  detections:
+    retain:
+      days: 30
+
+snapshots:
+  enabled: true
+
+cameras:
+  cam5:
+    ffmpeg:
+      apple_compatibility: true
+      inputs:
+        - path: rtsp://127.0.0.1:8554/cam5
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  cam6:
+    ffmpeg:
+      apple_compatibility: true
+      inputs:
+        - path: rtsp://127.0.0.1:8554/cam6
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  cam7:
+    ffmpeg:
+      apple_compatibility: true
+      inputs:
+        - path: rtsp://127.0.0.1:8554/cam7
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+  cam8:
+    ffmpeg:
+      apple_compatibility: true
+      inputs:
+        - path: rtsp://127.0.0.1:8554/cam8
+          input_args: preset-rtsp-restream
+          roles: [detect, record]

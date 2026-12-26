@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>frigate</Name>
+  <Repository>ghcr.io/blakeblackshear/frigate:stable</Repository>
+  <Registry>https://github.com/blakeblackshear/frigate/pkgs/container/frigate</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/blakeblackshear/frigate/discussions</Support>
+  <Project>https://frigate.video/</Project>
+  <Overview>NVR with local object detection for IP cameras.</Overview>
+  <Category>Security: HomeAutomation:</Category>
+  <WebUI>https://[IP]:[PORT:8971]/</WebUI>
+  <TemplateURL/>
+  <Icon>https://raw.githubusercontent.com/blakeblackshear/frigate/dev/docs/static/img/branding/logo.svg</Icon>
+  <ExtraParams>--shm-size=256m --mount type=tmpfs,target=/tmp/cache,tmpfs-size=1000000000 --cap-add=CAP_PERFMON --restart unless-stopped --stop-timeout 30</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <Config Name="Web UI (login required)" Target="8971" Default="8971" Mode="tcp" Description="HTTPS web interface with login" Type="Port" Display="always" Required="true" Mask="false">8971</Config>
+  <Config Name="RTSP restream" Target="8554" Default="8554" Mode="tcp" Description="Camera restreams from go2rtc" Type="Port" Display="always" Required="false" Mask="false">8554</Config>
+  <Config Name="WebRTC TCP" Target="8555" Default="8555" Mode="tcp" Description="Live view" Type="Port" Display="always" Required="false" Mask="false">8555</Config>
+  <Config Name="WebRTC UDP" Target="8555" Default="8555" Mode="udp" Description="Live view" Type="Port" Display="always" Required="false" Mask="false">8555</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/frigate" Mode="rw" Description="Settings and database" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/frigate</Config>
+  <Config Name="Recordings" Target="/media/frigate" Default="/mnt/user/frigate" Mode="rw" Description="Recordings, clips and snapshots" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/frigate</Config>
+  <Config Name="Localtime" Target="/etc/localtime" Default="/etc/localtime" Mode="ro" Description="" Type="Path" Display="advanced" Required="false" Mask="false">/etc/localtime</Config>
+  <Config Name="Intel GPU" Target="/dev/dri/renderD128" Default="/dev/dri/renderD128" Mode="" Description="Video decoding and object detection" Type="Device" Display="always" Required="false" Mask="false">/dev/dri/renderD128</Config>
+</Container>
